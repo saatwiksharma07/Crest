@@ -1,0 +1,92 @@
+Crest 0.1.0 - Windows build notes
+===============================
+
+Artifacts in this folder
+------------------------
+1. Crest_0.1.0_x64_en-US.msi
+   Standard Windows installer (WiX). Installs to Program Files for all users,
+   so Windows shows a UAC prompt. Adds Start Menu entry and uninstaller.
+
+2. Crest_0.1.0_windows-x64-portable.zip
+   Unzip anywhere and run Crest\crest.exe. No install, no admin rights.
+   Good for a USB stick or testing on another laptop.
+
+Requirements (both builds)
+-------------------------
+- 64-bit Windows 10 or Windows 11.
+- Microsoft Edge WebView2 Runtime. Windows 11 and current Windows 10 include
+  it; if it is missing, install it from:
+  https://developer.microsoft.com/microsoft-edge/webview2/
+
+  The MSI does not bundle an offline WebView2 installer. On a machine without
+  internet, install the runtime first, then the MSI.
+
+Signing
+-------
+Both artifacts are unsigned. Windows SmartScreen will warn on first run:
+choose "More info" then "Run anyway". Signing requires a code-signing
+certificate and signtool (TAURI_WINDOWS_SIGNTOOL_PATH), which is not set up
+here.
+
+Why there is no NSIS .exe setup
+--------------------------------
+`npm run tauri build` also builds an NSIS installer, but on this machine
+Windows Defender quarantines Tauri's NSIS helper archive
+(`nsis_tauri_utils.zip`, reported as ThreatID 2147927547). That is a false
+positive, but it aborts the NSIS bundling step. The MSI and portable builds
+do not use that archive.
+
+To produce the NSIS setup anyway, do one of:
+- Add a Defender exclusion for the Tauri tools cache
+  (`%LOCALAPPDATA%\tauri`), clear the detection, then rebuild.
+- Build on CI with GitHub Actions (`tauri-apps/tauri-action`), where the
+  download is not scanned by this machine's Defender.
+
+What's new in this build (glass presets)
+----------------------------------------
+- Liquid, Candy and Acrylic are now distinct materials instead of small
+  tint variations. Classic is unchanged.
+- Liquid: clear glass with liquid highlights; diagonal specular overlays; bright
+  cold rim; transparent base via color-mix(in srgb, var(--surface) 76%, transparent).
+- Candy: accent-derived pastel tint (not fixed mauve); inner gloss; tinted rim
+  and halo; follows whichever theme accent is active via color-mix(in srgb, var(--accent) 90%, #ff9ecb).
+- Acrylic: milky neutral frost with fine grain; diffuse blurred rim; low sat.
+- All materials work with every theme and with the Blur slider, and the chips
+  in Settings > Glass are matched to the real materials.
+- Per-preset --glass-base: Liquid 76%, Candy 84%, Acrylic/Classic 100% (surface).
+- Per-preset --muted: Liquid #9ea6b4; Candy #adb3bf; Acrylic #aab1bd;
+  Classic untouched (#8b93a2).
+
+What's new in this build (System tab)
+--------------------------------------
+- Volume and brightness sliders now control the real OS in real time.
+- Volume uses the Windows Core Audio API in-process (no PowerShell); brightness
+  uses cached WMI, so both respond in milliseconds while dragging.
+- Slider input is coalesced (newest value wins) and runs on background
+  threads, so fast drags stay smooth and can never spawn a backlog of work.
+- A real zero renders as 0%; "n/a" is reserved for hardware or an OS that
+  does not expose the control.
+
+Rebuilding
+----------
+From the project root:
+
+  npm install
+  npm run tauri build -- --bundles msi
+
+Artifacts land in `src-tauri\target\release\bundle\msi\`.
+
+For the portable zip, copy `src-tauri\target\release\crest.exe` into a folder
+with a README and zip it.
+
+macOS
+-----
+Cannot be cross-compiled from Windows. On a Mac:
+
+  npm install
+  npm run tauri build
+
+Produces `.app` / `.dmg` under `src-tauri/target/release/bundle/`. First
+launch needs Automation permission for Spotify/Music, and unsigned apps must
+be opened once via right-click > Open (or `xattr -dr
+com.apple.quarantine /Applications/Crest.app`).
